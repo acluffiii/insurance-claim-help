@@ -1,10 +1,12 @@
 # The GitHub file-push connector only accepts text, so binary media (videos,
 # posters) are stored as media/<name>.b64 and decoded here into media/<name>.
+# Large sidecars are split into media/<name>.b64.partNN and joined first.
 name: Materialize media
 on:
   push:
     paths:
       - "media/*.b64"
+      - "media/*.b64.part*"
       - ".github/workflows/materialize-media.yml"
 permissions:
   contents: write
@@ -13,9 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Decode media files
+      - name: Join split sidecars and decode media files
         run: |
           mkdir -p media
+          for first in media/*.b64.part00; do
+            [ -e "$first" ] || continue
+            base="${first%.part00}"
+            cat "$base".part* > "$base"
+          done
           for f in media/*.b64; do
             [ -e "$f" ] || continue
             base64 -d "$f" > "${f%.b64}"
