@@ -1,0 +1,33 @@
+# The GitHub file-push connector only accepts text, so binary media (videos,
+# posters) are stored as media/<name>.b64 and decoded here into media/<name>.
+name: Materialize media
+on:
+  push:
+    paths:
+      - "media/*.b64"
+      - ".github/workflows/materialize-media.yml"
+permissions:
+  contents: write
+jobs:
+  materialize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode media files
+        run: |
+          mkdir -p media
+          for f in media/*.b64; do
+            [ -e "$f" ] || continue
+            base64 -d "$f" > "${f%.b64}"
+          done
+      - name: Commit if any media changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add media
+          if git diff --cached --quiet; then
+            echo "media already up to date"
+          else
+            git commit -m "Materialize media files from base64"
+            git push
+          fi
